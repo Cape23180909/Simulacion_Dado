@@ -1,0 +1,131 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>Juego de Dados</PageTitle>
+
+<h3>Juego de Dado (Probabilidades Inversas)</h3>
+
+<div style="display:flex; gap:30px;">
+
+    @* Sección apuestas *@
+    <div style="width:250px;">
+        <h5>Añadir / Apostar</h5>
+        <input placeholder="Nombre" @bind="NombreJugador" class="form-control" />
+        <input type="number" min="1" max="6" @bind="SeleccionarNumero" class="form-control mt-2" />
+        <button class="btn btn-success mt-2" @onclick="AgregarApuesta">Apostar / Registrar</button>
+
+        <h6 class="mt-3">Lista de Apuestas</h6>
+        <ul>
+            @foreach (var bet in apuestas)
+            {
+                <li>@bet.NombreJugador  => @bet.Numero</li>
+            }
+        </ul>
+        <button class="btn btn-danger mt-2" @onclick="JugarDeNuevo">Resetear ronda</button>
+    </div>
+
+    @* Sección resultados *@
+    <div style="flex:1; border-left:1px solid #ccc; padding-left:20px;">
+        <h5>Conteo y Probabilidades</h5>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Apuesta</th>
+                    <th>Probabilidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var prob in probabilidades)
+                {
+                    <tr>
+                        <td>@prob.Key</td>
+                        <td>@prob.Value.ToString("0.00")%</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <h5>Resultado:</h5>
+        @if (Resultado > 0)
+        {
+            <div style="font-size:40px; font-weight:bold; color:blue;">🎲 @Resultado</div>
+        }
+
+        <button class="btn btn-primary mt-2" @onclick="TirarDados">Lanzar Dado</button>
+
+        <h5 class="mt-3">Ganadores:</h5>
+        <ul>
+            @foreach (var ganador in ganadores)
+            {
+                <li>@ganador</li>
+            }
+        </ul>
+    </div>
+</div>
+
+@code {
+    private string NombreJugador = "";
+    private int SeleccionarNumero = 0;
+    private int Resultado = 0;
+    private List<Apuestas> apuestas = new();
+    private Dictionary<int, double> probabilidades = new();
+    private List<string> ganadores = new();
+
+    private async Task AgregarApuesta()
+    {
+        if (!string.IsNullOrWhiteSpace(NombreJugador) && SeleccionarNumero >= 1 && SeleccionarNumero <= 6)
+        {
+            apuestas.Add(new Apuestas { NombreJugador = NombreJugador, Numero = SeleccionarNumero });
+            NombreJugador = "";
+            SeleccionarNumero = 0;
+            CalcularProbabilidad();
+        }
+    }
+
+    private async Task TirarDados()
+    {
+        if (apuestas.Count == 0) return;
+
+        Random rand = new();
+        Resultado = rand.Next(1, 7); // 1 al 6
+        ganadores = apuestas.Where(b => b.Numero == Resultado).Select(b => b.NombreJugador).ToList();
+    }
+
+    private async Task CalcularProbabilidad()
+    {
+        probabilidades.Clear();
+        if (apuestas.Count == 0) return;
+
+        var conteo = new Dictionary<int, int>();
+        for (int i = 1; i <= 6; i++)
+            conteo[i] = apuestas.Count(a => a.Numero == i);
+
+        var pesos = new Dictionary<int, double>();
+        for (int i = 1; i <= 6; i++)
+            pesos[i] = 1.0 / (conteo[i] + 1);
+
+        double sumaPesos = pesos.Values.Sum();
+        for (int i = 1; i <= 6; i++)
+            probabilidades[i] = (pesos[i] / sumaPesos) * 100.0;
+    }
+
+    // private async Task CalcularProbabilidad()
+    // {
+    //     probabilidades.Clear();
+    //     if (apuestas.Count == 0) return;
+
+    //     double baseProb = 100.0 / 6;
+    //     for (int i = 1; i <= 6; i++)
+    //     {
+    //         probabilidades[i] = baseProb;
+    //     }
+    // }
+
+    private async Task JugarDeNuevo()
+    {
+        apuestas.Clear();
+        ganadores.Clear();
+        probabilidades.Clear();
+        Resultado = 0;
+    }
+}
